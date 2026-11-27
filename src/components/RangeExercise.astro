@@ -1,0 +1,91 @@
+---
+import { Code } from 'astro:components';
+import { exercises } from './rangesExercises.mjs';
+interface Props { exercise: keyof typeof exercises; locale: 'pt' | 'en'; }
+const { exercise, locale } = Astro.props;
+const ex = exercises[exercise];
+const pt = locale === 'pt';
+const id = `range-${exercise}`;
+---
+<range-exercise data-exercise={exercise} data-locale={locale}>
+  <form aria-labelledby={`${id}-title`}>
+    <p class="practice-label">{pt ? 'Sua vez · pratique aqui' : 'Your turn · practice here'}</p>
+    <h4 id={`${id}-title`}>{ex.title[locale]}</h4>
+    <p>{ex.prompt[locale]}</p>
+    <Code code={ex.code} lang="cpp" />
+    <div class="practice-fields">
+      {ex.fields.map(field => <div>
+        <label for={`${id}-${field.name}`}>{field.label[locale]}</label>
+        {'options' in field ? <select id={`${id}-${field.name}`} name={field.name}>
+          <option value="">{pt ? 'Escolha uma opção' : 'Choose an option'}</option>
+          {field.options.map(([value, label]) => <option value={value}>{label}</option>)}
+        </select> : <input id={`${id}-${field.name}`} name={field.name} type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160" placeholder="________" />}
+      </div>)}
+    </div>
+    <div class="practice-actions">
+      <button type="submit" disabled>{pt ? 'Verificar resposta' : 'Check answer'}</button>
+      <button type="button" data-hint disabled>{pt ? 'Pedir dica' : 'Get a hint'}</button>
+      <button type="reset" disabled>{pt ? 'Recomeçar' : 'Start again'}</button>
+    </div>
+    <p class="practice-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+    <p class="practice-hint" aria-live="polite"></p>
+    <details>
+      <summary>{pt ? 'Ver resposta explicada' : 'Show explained answer'}</summary>
+      <Code code={ex.solution} lang="cpp" />
+      <p>{ex.success[locale]}</p>
+    </details>
+    <p class="practice-note">{pt ? 'Verificação didática no navegador, sem compilar C++. Aceita as formas previstas para esta tarefa.' : 'Learning check in your browser, without compiling C++. Accepts the forms defined for this task.'}</p>
+    <noscript>{pt ? 'Ative JavaScript para verificar sua resposta, ou consulte a explicação acima.' : 'Enable JavaScript to check your answer, or read the explanation above.'}</noscript>
+  </form>
+</range-exercise>
+<script>
+  import { exercises, checkAnswer } from './rangesExercises.mjs';
+  class RangeExercise extends HTMLElement {
+    connectedCallback() {
+      if (this.dataset.ready) return;
+      this.dataset.ready = 'true';
+      const locale = this.dataset.locale === 'pt' ? 'pt' : 'en';
+      const id = this.dataset.exercise as keyof typeof exercises;
+      const form = this.querySelector('form')!;
+      const feedback = this.querySelector<HTMLElement>('.practice-feedback')!;
+      const hint = this.querySelector<HTMLElement>('.practice-hint')!;
+      const hintButton = this.querySelector<HTMLButtonElement>('[data-hint]')!;
+      let hints = 0;
+      this.querySelectorAll('button').forEach(button => button.disabled = false);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const result = checkAnswer(id, Object.fromEntries(new FormData(form)));
+        feedback.textContent = result.message[locale];
+        feedback.dataset.state = result.kind;
+      });
+      form.addEventListener('input', () => { feedback.textContent = ''; delete feedback.dataset.state; });
+      hintButton.addEventListener('click', () => {
+        hint.textContent = exercises[id].hints[hints][locale];
+        hints += 1;
+        hintButton.disabled = hints === exercises[id].hints.length;
+      });
+      form.addEventListener('reset', () => {
+        feedback.textContent = ''; delete feedback.dataset.state;
+        hint.textContent = ''; hints = 0; hintButton.disabled = false;
+        this.querySelector('details')!.open = false;
+        this.querySelector<HTMLInputElement | HTMLSelectElement>('input, select')!.focus();
+      });
+    }
+  }
+  if (!customElements.get('range-exercise')) customElements.define('range-exercise', RangeExercise);
+</script>
+<style>
+  range-exercise { display: block; margin-block: 2rem; padding: clamp(1rem, 3vw, 1.6rem); border: 1px solid var(--sl-color-gray-4); border-inline-start: 4px solid #a4422c; border-radius: .5rem; min-width: 0; }
+  .practice-label { font-size: .8rem; font-weight: 700; letter-spacing: .06em; }
+  .practice-fields { display: grid; gap: 1rem; margin-block: 1.2rem; }
+  label { display: block; font-size: .9rem; margin-bottom: .4rem; }
+  input, select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: .65rem; font: inherit; font-family: monospace; color: var(--sl-color-text); background: var(--sl-color-bg); border: 1px solid var(--sl-color-gray-3); border-radius: .25rem; }
+  .practice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+  .practice-actions button { margin: 0; min-height: 44px; padding: .6rem .9rem; font: inherit; font-size: .9rem; border: 1px solid var(--sl-color-gray-3); border-radius: .25rem; cursor: pointer; color: var(--sl-color-text); background: transparent; }
+  .practice-actions button[type=submit] { background: #8c3826; color: white; border-color: #8c3826; }
+  .practice-actions button:disabled { opacity: .55; cursor: default; }
+  :is(input, select, button, summary):focus-visible { outline: 3px solid var(--sl-color-text); outline-offset: 3px; }
+  .practice-feedback:not(:empty), .practice-hint:not(:empty) { padding: .8rem; border-inline-start: 3px solid #b18c50; }
+  .practice-feedback[data-state=success] { border-color: #54774d; font-weight: 600; }
+  .practice-note { font-size: .8rem; }
+</style>

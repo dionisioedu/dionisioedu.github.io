@@ -1,0 +1,216 @@
+---
+title: "Ranges em C++: do primeiro pipeline ao código que aguenta produção"
+description: "Aprenda ranges em C++20 com exercícios interativos no próprio artigo. De filter e transform a lifetimes, projections e performance, com desafios e soluções."
+publishedAt: 2026-11-16
+author: Dionisio
+tags: [C++, Ranges, C++20, C++23, Performance]
+cover: /assets/images/ranges-pipeline.png
+coverAlt: "Diagrama editorial de um pipeline: elementos atravessam filter, transform e take."
+---
+
+import RangeExercise from '../../../../components/RangeExercise.astro';
+import { Code } from 'astro:components';
+import report from '../../../../../public/examples/ranges/04-report.cpp?raw';
+
+<section class="ae-feature">
+  <img src="/assets/images/ranges-pipeline.svg" alt="Um pipeline seleciona elementos, transforma seus valores e limita a saída." width="1400" height="732" loading="eager" fetchpriority="high" decoding="async" />
+  <div class="ae-feature-copy">
+    <p class="ae-kicker">C++ moderno · Aprenda fazendo</p>
+    <h2>Você escreveu três operações. Quando elas realmente acontecem?</h2>
+    <p>Pequenos desafios para sair do “ficou bonito” e chegar ao “eu sei o que esse código faz”.</p>
+  </div>
+</section>
+
+Você tem uma lista de latências. Precisa selecionar as requisições lentas, converter a unidade e mostrar algumas amostras. Um `for` resolve. Dois vetores intermediários também. Daqui a pouco, uma regra simples está escondida no meio da mecânica de percorrer, testar e copiar.
+
+Ranges permitem colocar essa regra na frente do leitor. Só que o código elegante traz perguntas menos fotogênicas: quem é dono dos dados? O resultado já existe? Posso ordenar isso? Por que trocar duas linhas mudou a resposta?
+
+Vamos responder com código que você pode alterar. Se templates ainda parecem uma discussão em outro idioma, tudo bem: o primeiro experimento pede apenas `vector`, um `for` e uma função pequena. Se você já usa ranges, preste atenção nos lifetimes e nas categorias de iteradores. É ali que a conversa fica boa.
+
+[Read in English](/en/artigos-tecnicos/cpp-ranges/).
+
+## Como usar esta bancada
+
+Leia a pergunta e complete a lacuna, escolha uma saída ou organize as operações. Clique em **Verificar resposta** para receber uma explicação. As dicas aparecem aos poucos; **Recomeçar** limpa sua tentativa. Tudo acontece aqui, sem abrir outra ferramenta.
+
+A verificação é didática e local: reconhece as respostas previstas para cada tarefa, **não compila C++ nem executa o código digitado**. Variações que o exercício não reconhece podem ser válidas em C++; nesse caso, use a forma simples solicitada. Sua resposta não é enviada a um servidor.
+
+O relatório completo do final continua disponível para download, caso queira experimentar com uma toolchain C++20. Compilar verifica regras da linguagem; testes ajudam a verificar o comportamento.
+
+## 1. Range, algoritmo e view: três peças diferentes
+
+Um **range** é algo que oferece um início e um fim para percorrer elementos. Um `vector` é um range; um array também. Tecnicamente, o início fornece um iterador e o fim pode fornecer um *sentinel*, que indica quando parar. Eles não precisam ter o mesmo tipo. [Definição no padrão](https://eel.is/c++draft/range.range).
+
+Um **algoritmo** faz um trabalho: `std::ranges::sort(values)` ordena; `std::ranges::find(values, 42)` procura. Muitos algoritmos recebem o range inteiro, sem você escrever `begin()` e `end()`.
+
+Uma **view** é um range com requisitos específicos que permitem composição eficiente. Pense nela como uma forma de apresentar ou percorrer dados. `filter` seleciona; `transform` calcula o valor apresentado; `take` limita a quantidade. A view pode referenciar dados ou possuir a base: **“view nunca é dona” é uma simplificação errada**. [Requisitos de view](https://eel.is/c++draft/range.view) · [owning_view](https://eel.is/c++draft/range.owning.view).
+
+Para começar, guarde esta diferença: `std::ranges` contém algoritmos e infraestrutura; `std::views` oferece adaptadores de views. Uma transformação em `std::views` não tem o mesmo contrato de um algoritmo que escreve resultados num destino.
+
+## 2. Primeiro pipeline: transformar uma regra em leitura
+
+O operador `|` encadeia adaptadores. Leia da esquerda para a direita: **pegue as latências, mantenha as de pelo menos 30 ms, converta para microssegundos**. Nesse uso, `|` não cria uma thread nem representa o pipe de um processo do sistema operacional.
+
+A expressão `[](int ms) { return ms >= 30; }` é uma *lambda*: uma função pequena. Os colchetes vazios dizem que ela não captura variáveis externas. O `auto` deixa o compilador deduzir o tipo da view composta — poupa uma declaração de tipo que ninguém sentiria saudade de escrever.
+
+### Experimento 1 — complete a regra
+
+As latências são `8, 45, 12, 90, 30, 5`. Complete a condição do filtro. Depois de selecionar os valores, uma transformação pode converter milissegundos em microssegundos com `std::views::transform([](int ms) { return ms * 1000; })`.
+
+<RangeExercise exercise="filter" locale="pt" />
+
+O trabalho de seleção e transformação acontece conforme o `for` consome a view. Não construímos um vetor com os valores filtrados e outro com os valores convertidos. Isso não significa que **todo** adaptador faça absolutamente nada na construção; significa que esses resultados são produzidos sob demanda. [filter_view](https://eel.is/c++draft/range.filter) · [transform_view](https://eel.is/c++draft/range.transform).
+
+## 3. A ordem muda o significado
+
+“Os primeiros dois pares” e “os pares entre os primeiros dois números” são perguntas diferentes. O pipeline respeita a pergunta que você escreveu, inclusive quando ela não é a que você tinha na cabeça.
+
+### Experimento 2 — organize as operações
+
+<RangeExercise exercise="order" locale="pt" />
+
+Se a previsão saiu errada, ótimo lugar para errar: seis números, uma regra, nenhum incidente em produção. Explique a diferença em uma frase antes de seguir. Se consegue explicar, já está deixando de decorar sintaxe.
+
+Essa ordem também importa com sequências geradas:
+
+```cpp
+auto first_five = std::views::iota(1)
+    | std::views::filter([](int n) { return n % 2 == 0; })
+    | std::views::take(5);  // 2, 4, 6, 8, 10
+```
+
+`iota(1)` não tem um limite final explícito. Aqui paramos cedo e os números cabem em `int`. Não generalize isso para “inteiros infinitos”: os tipos continuam limitados. E `take(5)` **não garante tempo limitado** se o filtro nunca produzir cinco resultados. Quando o domínio precisa ser finito, use uma origem limitada, como `iota(1, 100)`. [Especificação de iota](https://eel.is/c++draft/range.iota).
+
+## 4. Avaliação preguiçosa não é uma fotografia
+
+Uma view sobre um vetor existente normalmente observa aquele vetor. Não representa automaticamente “os valores no instante em que escrevi `auto`”. Para guardar um resultado independente, você precisa materializá-lo num objeto que possua esses valores.
+
+### Experimento 3 — view contra snapshot
+
+<RangeExercise exercise="snapshot" locale="pt" />
+
+**Lazy não significa memoizado.** Percorrer novamente um `transform` pode repetir o cálculo. Para transformações caras consumidas várias vezes, materializar pode ser a melhor escolha. Mantenha predicados e transformações estáveis, sem depender de contadores mutáveis ou de “quantas vezes a lambda rodou”. Os contratos incluem requisitos semânticos que o compilador não consegue verificar por você. [regular_invocable](https://eel.is/c++draft/concept.regularinvocable).
+
+Outro detalhe: `filter_view` pode guardar a posição inicial encontrada em uma base que permite múltiplas passagens. Não trate uma view filtrada como uma consulta reativa que recalcula tudo após cada edição. Evite alterar a estrutura da base ou a condição de pertencimento durante o uso; quando necessário, termine a travessia e construa uma nova view. [Regras de begin e cache](https://eel.is/c++draft/range.filter.view).
+
+## 5. Lifetimes: quem mantém tudo isso vivo?
+
+Considere esta função. **Exemplo incorreto; não execute a view retornada:**
+
+```cpp
+auto broken() {
+    std::vector<int> values{10, 20, 30};
+    return values | std::views::filter([](int n) { return n >= 20; });
+} // values morreu; a view devolvida referencia dados destruídos
+```
+
+A função pode compilar. Isso não ressuscita o vetor. Um retorno com `auto` não resolve ownership.
+
+Você tem três caminhos: receber uma origem cujo lifetime seja garantido pelo chamador; devolver um container materializado; ou transferir a posse da origem para a view. Em implementações atuais com a correção de C++20 para ranges temporários, este último pode ser escrito assim:
+
+```cpp
+auto owned(int minimum) {
+    return std::vector<int>{10, 20, 30}
+        | std::views::filter([minimum](int n) { return n >= minimum; });
+}
+```
+
+A base temporária passa a ser possuída pela composição. `minimum` também vai **por valor**. Capturá-lo por referência criaria outro lifetime quebrado: o parâmetro local acaba ao retornar. Confira o suporte da sua biblioteca padrão; a revisão que tornou esse caso possível é a [P2415R2](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2415r2.html).
+
+<RangeExercise exercise="capture" locale="pt" />
+
+Mesmo uma view dona da base não torna todos os seus iteradores independentes: alguns dependem da própria view. `borrowed_range` descreve a independência do iterador em relação ao objeto range; não prolonga a vida do armazenamento apontado. Quando um algoritmo não pode devolver um iterador seguro de um range temporário, certos retornos usam `std::ranges::dangling`. É uma proteção de tipo, não um coletor de lixo. [borrowed_range](https://eel.is/c++draft/range.range) · [dangling](https://eel.is/c++draft/range.dangling).
+
+Essa conversa continua nos artigos sobre [RAII](/pt/artigos-tecnicos/raii/) e [move semantics](/pt/artigos-tecnicos/move-semantics/). Ranges mudam a composição; ownership continua sendo responsabilidade do projeto.
+
+## 6. Nem todo range aceita todo algoritmo
+
+Um vetor permite saltar diretamente para o elemento de índice 500. Depois de filtrar, descobrir o 500º elemento aprovado exige procurar os anteriores. A capacidade mudou, mesmo que a memória original continue contígua.
+
+| Capacidade | O que permite |
+| --- | --- |
+| `input_range` | Leitura em uma passagem; não promete recomeçar |
+| `forward_range` | Múltiplas passagens pelos elementos |
+| `bidirectional_range` | Avançar e voltar |
+| `random_access_range` | Saltar posições em tempo constante |
+| `contiguous_range` | Além do acesso aleatório, elementos contíguos |
+| `sized_range` | Saber o tamanho com o contrato de complexidade exigido; propriedade separada |
+
+Essas categorias expressam contratos. Um `filter` sobre vetor não preserva acesso aleatório. `std::ranges::sort` exige esse acesso e elementos ordenáveis. Por isso ordenar diretamente essa view falha. [Categorias de ranges](https://eel.is/c++draft/range.refinements) · [Requisitos de sort](https://eel.is/c++draft/alg.sort).
+
+### Experimento 4 — um relatório de latência de verdade
+
+Agora juntamos tudo: manter requisições bem-sucedidas com latência igual ou superior ao limite, copiar as selecionadas, ordenar da mais lenta para a mais rápida e mostrar duas. A origem fica intacta.
+
+**Missão:** no código abaixo, identifique qual rota de 900 ms deve ficar fora. Depois, reduza o limite de `100` para `70` e ajuste os testes para três selecionadas. A saída continua mostrando só duas, por causa do `take(2)` no final.
+
+<Code code={report.trim()} lang="cpp" />
+
+[Baixar o relatório completo (.cpp)](/examples/ranges/04-report.cpp)
+
+<RangeExercise exercise="take" locale="pt" />
+
+<details>
+<summary>Dica: como ler a linha de ordenação</summary>
+
+`std::ranges::greater{}` pede ordem decrescente. `&Request::latency_ms` é a *projection*: informa qual campo comparar. O algoritmo move registros inteiros; não ordena uma lista separada de números.
+
+</details>
+
+<details>
+<summary>Conferir o relatório e o teste de compilação</summary>
+
+A saída original é:
+
+```text
+/checkout 240 ms
+/search 120 ms
+```
+
+`/login` fica fora porque `ok` é falso. Com limite `70`, o resultado materializado também contém `/feed`: altere a chamada para `slowest(requests, 70)`, a asserção de tamanho para `3` e acrescente `assert(result[2].route == "/feed");`. Os dois primeiros permanecem iguais.
+
+Se baixar o exemplo para compilar localmente, descomente a linha indicada que tenta ordenar `selected`. A compilação deve falhar: procure `random_access` no diagnóstico. Comente-a novamente para continuar. Você acabou de transformar uma mensagem de templates num contrato concreto.
+
+</details>
+
+Os testes também cobrem entrada vazia e ausência de candidatos. Para produção, defina o desempate entre latências iguais, valide o domínio dos dados e teste os limites do predicado. `sort` não promete preservar a ordem original dos empates; use uma política explícita quando isso importar.
+
+## 7. C++23: menos cerimônia para materializar
+
+Os exemplos usam C++20. Com C++23 **e suporte na biblioteca padrão**, o laço de cópia do relatório pode virar:
+
+```cpp
+auto result = selected | std::ranges::to<std::vector<Request>>();
+```
+
+Isso cria um container; não é só mais uma view. Não basta selecionar uma flag de linguagem se a biblioteca ainda não implementa o recurso. Verifique `__cpp_lib_ranges_to_container` após incluir `<version>` ou o header pertinente. [Proposta de ranges::to](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p1206r7.pdf).
+
+C++23 também amplia o repertório com `zip` para percorrer sequências em conjunto, `enumerate` para índice e valor, `chunk` para blocos e `slide` para janelas sobrepostas. Eles resolvem problemas diferentes; não precisam entrar todos no próximo code review. Consulte as [mudanças por versão do C++](/pt/artigos-tecnicos/cpp-versoes-features/) e as propostas de [zip](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2321r2.html), [enumerate](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2164r9.pdf) e [chunk/slide](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2442r1.html).
+
+## 8. Performance: o que medir antes de comemorar
+
+No relatório, selecionar é linear no número de entradas. Copiar custa memória proporcional aos selecionados. Ordenar os `m` selecionados custa `O(m log m)` comparações. O `take(2)` final reduz o que mostramos, **não o custo da ordenação que já aconteceu**.
+
+Se você só precisa dos dois maiores entre milhões de registros, considere seleção parcial ou uma estrutura que mantenha apenas os melhores candidatos. A pipeline curta não substitui a escolha do algoritmo.
+
+Views podem evitar containers intermediários; não prometem vencer um loop equivalente. Compare com a mesma semântica, mesmas entradas, compilação otimizada e consumo efetivo do resultado. Meça também alocações, repetições de cálculos e legibilidade para a equipe. O Compiler Explorer ajuda a inspecionar código gerado; o executor remoto não é uma referência confiável de latência para seu hardware.
+
+Pipes também não paralelizam trabalho automaticamente. Para essa diferença, vale a leitura de [paralelismo versus concorrência](/pt/artigos-tecnicos/paralelismo-vs-concorrencia/).
+
+## Feche o ciclo: você consegue explicar sem olhar?
+
+Pegue o relatório e implemente uma variação: **as três requisições bem-sucedidas mais rápidas**, sem alterar a entrada. Use limite `0`, troque o comparador e ajuste o `take`. O resultado esperado é `/feed`, `/search`, `/checkout`, nessa ordem. Depois teste uma entrada vazia.
+
+Se conseguiu, você trabalhou seleção, materialização, projection e ordenação num problema pequeno que se parece com trabalho de verdade. Se travou, volte ao passo exato que gerou dúvida. Não há prêmio por atravessar o artigo sem testar uma ideia.
+
+Antes de aprovar um pipeline, faça três perguntas: **quem possui os dados, quando o trabalho acontece e quais capacidades o próximo algoritmo exige?** Com essas respostas, ranges deixam de ser uma sintaxe bonita e viram uma ferramenta que você consegue defender num code review.
+
+Compartilhe o experimento 2 com alguém antes de mostrar a resposta. Qual dos dois pipelines essa pessoa escolheria para “os primeiros dois pares”? Essa conversa ensina mais do que uma captura de tela de código bonito. Se encontrar outra armadilha, [me marque no X](https://x.com/dionisiodev) com o menor exemplo que a reproduz.
+
+## Referências para continuar
+
+As referências do padrão apontam para o rascunho vivo, que também inclui recursos posteriores ao C++20. Os exemplos executáveis deste artigo ficam deliberadamente no C++20; a seção de C++23 está identificada à parte.
+
+- [Biblioteca de ranges no padrão C++](https://eel.is/c++draft/ranges): contratos e adaptadores.
+- [Algoritmos com constraints](https://eel.is/c++draft/algorithms): requisitos além da sintaxe.
+- [P2415R2 — views e ranges temporários](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p2415r2.html): a evolução do ownership.

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="732" viewBox="0 0 1400 732">
+<rect width="1400" height="732" fill="#f4f0e7"/>
+<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#272e25" stroke-opacity=".06"/></pattern></defs>
+<rect width="1400" height="732" fill="url(#grid)"/>
+<g fill="#272e25" font-family="Georgia,serif"><text x="90" y="135" font-size="64">C++ Ranges</text><text x="94" y="184" font-size="23">filter → transform → take</text></g>
+<g stroke="#b9b5a8" stroke-width="3" fill="none"><path d="M180 350H1220M180 440H1220M180 530H1220"/><path d="M430 350L550 620M430 530L550 620" stroke-dasharray="8 8"/></g>
+<g fill="#a4422c"><circle cx="180" cy="350" r="28"/><circle cx="180" cy="530" r="28"/></g>
+<g fill="#54664c"><circle cx="180" cy="440" r="28"/><circle cx="590" cy="440" r="28"/></g>
+<path d="M380 290L480 350V530L380 590Z" fill="#272e25"/><path d="M760 300H850V580H760Z" fill="#b18c50"/>
+<g fill="#54664c"><rect x="930" y="405" width="70" height="70" rx="8"/><rect x="1150" y="405" width="70" height="70" rx="8"/></g>
+<path d="M1100 300V580" stroke="#a4422c" stroke-width="8"/>
+<g fill="#272e25" font-family="monospace" font-size="24"><text x="360" y="260">filter</text><text x="730" y="260">transform</text><text x="1070" y="260">take</text><text x="90" y="665">01 / COMPOSE</text><text x="570" y="665">02 / ITERATE</text><text x="1070" y="665">03 / OBSERVE</text></g>
+</svg>

@@ -134,6 +134,7 @@ export default defineConfig({
             {
               label: 'Blog',
               items: [
+                { label: 'Ranges em C++: aprenda fazendo', link: 'artigos-tecnicos/cpp-ranges/' },
                 { label: 'Jev Engineering em 10 passos', link: 'artigos-tecnicos/jev-engineering/' },
                 { label: 'Uma entrevista falsa no caminho do ataque bilionário à Binance', link: 'artigos-tecnicos/binance-incidente-seguranca-2026/' },
                 { label: 'C# e C++ no Mesmo Processo — CLR, C++/CLI e a Fronteira Nativa', link: 'artigos-tecnicos/clr-cpp-cli-interop/' },
@@ -219,6 +220,7 @@ export default defineConfig({
             {
               label: 'Blog',
               items: [
+                { label: 'C++ Ranges: learn by doing', link: 'artigos-tecnicos/cpp-ranges/' },
                 { label: 'Jev Engineering in 10 steps', link: 'artigos-tecnicos/jev-engineering/' },
                 { label: 'A fake job interview on the path to Binance’s billion-dollar attack', link: 'artigos-tecnicos/binance-incidente-seguranca-2026/' },
                 { label: 'C# and C++ in the Same Process — CLR, C++/CLI, and the Native Boundary', link: 'artigos-tecnicos/clr-cpp-cli-interop/' },
@@ -302,6 +304,11 @@ export default defineConfig({
         {
           label: 'Blog',
           items: [
+            {
+              label: 'C++ Ranges: learn by doing',
+              translations: { 'pt-BR': 'Ranges em C++: aprenda fazendo' },
+              link: 'artigos-tecnicos/cpp-ranges/',
+            },
             {
               label: 'Jev Engineering in 10 steps',
               translations: { 'pt-BR': 'Jev Engineering em 10 passos' },
